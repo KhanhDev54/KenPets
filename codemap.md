@@ -26,6 +26,7 @@ OpenPets is a pnpm/TypeScript monorepo for an Electron desktop companion app, a 
 
 | Directory | Responsibility Summary | Detailed Map |
 |-----------|------------------------|--------------|
+| `aquarium/` | Standalone "Hồ Thủy Sinh" desktop aquarium (Electron + canvas, own npm package, outside the pnpm workspace): fish feeding, algae cleaning, water changes, auto-care. | [README](aquarium/README.md) |
 | `apps/` | Application workspace containing the tray-first Electron desktop app and a standalone VS Code extension foundation. | [View Map](apps/codemap.md) |
 | `apps/desktop/` | User-facing Electron companion app: tray UX, pet windows, pet installation, host-owned Pet Assistant/local conversation archive, plugin automation/runtime, agent setup including OpenClaw management, update checks, and local IPC server. | [View Map](apps/desktop/codemap.md) |
 | `apps/vscode-extension/` | Standalone VS Code UI-host companion, catalog and wardrobe base with editor/sidebar webviews; not publicly released. | [View Map](apps/vscode-extension/codemap.md) |
