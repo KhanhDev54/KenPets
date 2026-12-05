@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" />
+    <title>Hồ Thủy Sinh</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <canvas id="tank"></canvas>
+
+    <div id="badge" class="glass ui">
+      <div class="badge-title">Hồ Thủy Sinh</div>
+      <div class="badge-sub">AQUARIUM</div>
+    </div>
+
+    <div id="clock" class="glass widget" title="Kéo để di chuyển">
+      <div id="clock-time">--:--</div>
+      <div id="clock-date"></div>
+    </div>
+
+    <div id="sticky" class="widget hidden" title="Kéo để di chuyển"></div>
+
+    <div id="tooltip" class="glass hidden"></div>
+    <div id="toast" class="glass hidden"></div>
+
+    <div id="panel" class="glass ui hidden"></div>
+
+    <div id="dock" class="ui">
+      <div id="toolbar" class="glass"></div>
+      <div id="status"></div>
+    </div>
+
+    <script src="js/scape.js"></script>
+    <script src="js/fish.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>

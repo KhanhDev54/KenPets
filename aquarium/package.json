@@ -1,0 +1,30 @@
+{
+  "name": "ho-thuy-sinh",
+  "productName": "Hồ Thủy Sinh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bể cá thủy sinh chill trên desktop: cho cá ăn, dọn rêu, thay nước, tự chăm.",
+  "license": "MIT",
+  "author": "KenDev",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "web": "npx --yes serve src -l 8765",
+    "dist:win": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux --x64",
+    "dist:mac": "electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^42.0.0",
+    "electron-builder": "^26.10.0"
+  },
+  "build": {
+    "appId": "dev.ken.hothuysinh",
+    "productName": "HoThuySinh",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "src/**/*"],
+    "win": { "target": ["portable", "zip"], "signAndEditExecutable": false },
+    "linux": { "target": ["AppImage"], "category": "Game" },
+    "mac": { "target": ["dmg"] }
+  }
+}
