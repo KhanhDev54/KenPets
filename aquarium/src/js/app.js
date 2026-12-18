@@ -1,4 +1,4 @@
-// Hồ Thủy Sinh: vòng lặp chính, trạng thái bể (đói, độ sạch, mực nước, rêu), thanh công cụ.
+// Hồ Thủy Sinh: vòng lặp chính, trạng thái bể (đói, độ sạch, mực nước, rêu), cá lớn lên và sinh sản, thanh công cụ.
 (function () {
   const Aq = window.Aq;
   const KEY = 'hothuysinh.v1';
@@ -20,7 +20,11 @@
   let mouse = { x: -999, y: -999, down: false };
   let change = null; // tiến trình thay nước
   let autoTimer = 0;
+  let breedTimer = 5;
   const audio = new Aq.Ambient();
+  const host = window.aqHost || null; // có khi chạy trong app desktop (preload.cjs)
+  const MAX_FISH = 60;
+  const PACES = { real: 1, fast: 20 };
 
   // ---------- trạng thái lưu ----------
   function defaultState() {
@@ -35,6 +39,9 @@
     add('guppy', 8);
     add('goldfish', 3);
     add('neon', 10);
+    add('platy', 4);
+    add('cory', 4);
+    add('shrimp', 6);
     return {
       v: 1,
       theme: 'rung',
@@ -46,7 +53,22 @@
       level: 100,
       algae: [],
       waste: [],
-      settings: { light: 'auto', brightness: 1, rays: true, clock: true, clockPos: null, music: false, volume: 0.5, auto: false, sticky: false, stickyPos: null },
+      eggs: [],
+      settings: {
+        light: 'auto',
+        brightness: 1,
+        rays: true,
+        clock: true,
+        clockPos: null,
+        music: false,
+        volume: 0.5,
+        auto: false,
+        sticky: false,
+        stickyPos: null,
+        breed: true,
+        pace: 'real',
+        pet: { on: false, count: 2, notify: true, kenpets: true },
+      },
       note: 'Nhớ cho cá ăn và uống nước nha 🐟',
       savedAt: Date.now(),
     };
@@ -58,6 +80,10 @@
       if (!s || s.v !== 1) return null;
       const d = defaultState();
       s.settings = Object.assign(d.settings, s.settings || {});
+      s.settings.pet = Object.assign({}, d.settings.pet, s.settings.pet || {});
+      if (!Array.isArray(s.eggs)) s.eggs = [];
+      if (!Aq.THEMES[s.theme]) s.theme = 'rung';
+      s.fish = (s.fish || []).filter((f) => Aq.SPECIES[f.sp]);
       return s;
     } catch (e) {
       console.warn('[aquarium] không đọc được dữ liệu lưu, dùng mặc định', e);
@@ -71,7 +97,15 @@
   (function catchUp() {
     const sec = clamp((Date.now() - (state.savedAt || Date.now())) / 1000, 0, 172800);
     if (sec < 30) return;
-    for (const f of state.fish) f.full = Math.max(0.05, (f.full ?? 0.8) - sec / 2700);
+    const pace = PACES[state.settings.pace] || 1;
+    for (const f of state.fish) {
+      // cá con vẫn lớn khi app tắt, nhưng chỉ trong lúc còn no (khoảng 45 phút sau bữa cuối)
+      const fedSec = Math.min(sec, ((f.full ?? 0.8) - 0.3) * 2700);
+      if (f.grow != null && f.grow < 1 && fedSec > 0) f.grow = Math.min(1, f.grow + (fedSec * pace) / Aq.GROW_TIME);
+      if (f.age != null) f.age += sec * pace;
+      f.full = Math.max(0.05, (f.full ?? 0.8) - sec / 2700);
+    }
+    for (const e of state.eggs) e.t -= sec * pace;
     state.quality = Math.max(15, state.quality - (sec / 60) * 0.35);
     state.level = Math.max(70, state.level - (sec / 60) * 0.02);
     const n = Math.min(14, Math.floor(sec / 1500));
@@ -94,6 +128,7 @@
   const surfaceY = () => H * (1 - state.level / 100) * 0.55 + 4;
   const subY = (x) => scape.subY(clamp(x / W, 0, 1)) * H;
   const swimBottom = () => H * 0.8;
+  const pace = () => PACES[state.settings.pace] || 1;
 
   function rebuildScape() {
     scape = Aq.buildScape(state.seed, state.theme, state.extraPlants);
@@ -114,6 +149,75 @@
 
   function makeFishes() {
     fishes = state.fish.map((d) => new Aq.Fish(d, W, H, surfaceY() + 30, swimBottom()));
+    for (const f of fishes) if (f.def.floor) f.y = subY(f.x) - f.L * 0.2;
+  }
+
+  function newFish(sp, ci, x, y, baby) {
+    const def = Aq.SPECIES[sp];
+    const f = new Aq.Fish({ sp, ci, size: def.size[0] + Math.random() * (def.size[1] - def.size[0]), full: 0.7, grow: baby ? 0 : 1 }, W, H, surfaceY() + 30, swimBottom());
+    if (x != null) {
+      f.x = f.tx = x;
+      f.y = f.ty = y;
+    }
+    fishes.push(f);
+    return f;
+  }
+
+  // ---------- sinh sản ----------
+  function tryBreed() {
+    if (!state.settings.breed || state.quality < 50 || fishes.length >= MAX_FISH) return;
+    for (const sp of Object.keys(Aq.SPECIES)) {
+      const same = fishes.filter((f) => f.sp === sp);
+      if (same.length >= 18) continue;
+      const ready = same.filter((f) => f.adult && f.full > 0.6 && f.love <= 0);
+      if (ready.length < 2) continue;
+      if (Math.random() > (15 * pace()) / Aq.BREED_TIME) continue;
+      const a = ready[(Math.random() * ready.length) | 0];
+      const b = ready.filter((f) => f !== a)[(Math.random() * (ready.length - 1)) | 0];
+      a.love = b.love = 3.5;
+      a.mate = b;
+      b.mate = a;
+      setTimeout(() => spawn(a, b), 3500);
+      return; // mỗi lượt chỉ một cặp
+    }
+  }
+
+  function spawn(a, b) {
+    a.mate = b.mate = null;
+    if (fishes.length >= MAX_FISH || !fishes.includes(a)) return;
+    const def = a.def;
+    const n = Math.min(MAX_FISH - fishes.length, def.live ? 2 + ((Math.random() * 3) | 0) : 3 + ((Math.random() * 3) | 0));
+    if (n <= 0) return;
+    const cis = [a.ci, b.ci];
+    if (def.live) {
+      for (let i = 0; i < n; i++) newFish(a.sp, cis[i % 2], a.x + (Math.random() - 0.5) * 20, a.y + (Math.random() - 0.5) * 14, true);
+      toast(`${def.name} vừa đẻ ${n} cá con 🐣`);
+      notifyHost('birth', `${def.name} vừa đẻ ${n} cá con`);
+    } else {
+      const nest = a.sp === 'betta';
+      const x = clamp(a.x, 30, W - 30);
+      state.eggs.push({ sp: a.sp, ci: cis, n, x: x / W, y: nest ? null : (subY(x) - 6) / H, nest, t: 1200, seed: (Math.random() * 1e9) | 0 });
+      toast(nest ? `${def.name} làm tổ bọt và đẻ trứng trên mặt nước 🫧` : `${def.name} vừa đẻ trứng, khoảng 20 phút nữa sẽ nở`);
+    }
+    save();
+  }
+
+  function hatchEggs() {
+    for (let i = state.eggs.length - 1; i >= 0; i--) {
+      const e = state.eggs[i];
+      if (e.t > 0) continue;
+      state.eggs.splice(i, 1);
+      if (!Aq.SPECIES[e.sp]) continue;
+      const x = e.x * W;
+      const y = e.nest ? surfaceY() + 14 : e.y * H;
+      const n = Math.min(e.n, MAX_FISH - fishes.length);
+      for (let k = 0; k < n; k++) newFish(e.sp, e.ci[k % e.ci.length], x + (Math.random() - 0.5) * 24, y - 4 - Math.random() * 10, true);
+      if (n > 0) {
+        toast(`Trứng ${Aq.SPECIES[e.sp].name} đã nở ${n} cá con 🐣`);
+        notifyHost('birth', `Trứng ${Aq.SPECIES[e.sp].name} đã nở ${n} con`);
+      }
+      save();
+    }
   }
 
   // ---------- sự kiện bể ----------
@@ -199,6 +303,10 @@
     get school() {
       return school;
     },
+    get pace() {
+      return pace();
+    },
+    ground: (x) => subY(x),
     night: false,
     onEat(f) {
       addBubble(f.x + f.face * f.L * 0.45, f.y, 1.5);
@@ -231,6 +339,17 @@
       school = { x: 80 + Math.random() * (W - 160), y: surfaceY() + 60 + Math.random() * (swimBottom() - surfaceY() - 100) };
     }
     for (const f of fishes) f.update(dt, world);
+
+    // sinh sản, trứng nở
+    breedTimer -= dt;
+    if (breedTimer <= 0) {
+      breedTimer = 15;
+      tryBreed();
+    }
+    if (state.eggs.length) {
+      for (const e of state.eggs) e.t -= dt * pace();
+      hatchEggs();
+    }
 
     // thức ăn
     for (let i = food.length - 1; i >= 0; i--) {
@@ -373,6 +492,28 @@
       ctx.ellipse(x, subY(x) - 1, w.s * 1.6, w.s, 0, 0, 6.28);
       ctx.fill();
     }
+    // trứng: tổ bọt của betta trên mặt nước, trứng các loài khác dưới nền
+    for (const e of state.eggs) {
+      const r = Aq.rng(e.seed || 1);
+      const x = e.x * W;
+      const y = e.nest ? surfaceY() + 5 : e.y * H;
+      for (let i = 0; i < (e.nest ? 26 : 12); i++) {
+        const ex = x + (r() - 0.5) * (e.nest ? 46 : 18);
+        const ey = y + (r() - 0.5) * (e.nest ? 6 : 8);
+        if (e.nest) {
+          ctx.strokeStyle = 'rgba(240,255,255,0.75)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2 + r() * 3, 0, 6.28);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = 'rgba(255,245,215,0.9)';
+          ctx.beginPath();
+          ctx.arc(ex, ey, 1.6, 0, 6.28);
+          ctx.fill();
+        }
+      }
+    }
     // thức ăn
     for (const f of food) {
       ctx.fillStyle = f.c;
@@ -381,8 +522,9 @@
       ctx.fill();
     }
 
-    for (const f of fishes) if (f.sp === 'neon' || f.sp === 'guppy') f.draw(ctx);
-    for (const f of fishes) if (f.sp !== 'neon' && f.sp !== 'guppy') f.draw(ctx);
+    const small = (f) => f.def.floor || f.sp === 'neon' || f.sp === 'guppy' || f.sp === 'platy';
+    for (const f of fishes) if (small(f)) f.draw(ctx);
+    for (const f of fishes) if (!small(f)) f.draw(ctx);
 
     Aq.drawPlants(ctx, scape, W, H, time, 1);
     Aq.drawMoss(ctx, scape, W, H, time);
@@ -531,6 +673,7 @@
     clean: '<path d="M4 15h12l-2 6H6z"/><path d="M14 15l5-11"/>',
     water: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
     auto: '<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>',
+    pet: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M6 11c2-2.5 5-3 7-1.5l3-1.5v6l-3-1.5c-2 1.5-5 1-7-1.5z"/><path d="M8 21h8"/>',
   };
   const TOOLS = [
     ['fish', 'Cá và cây'],
@@ -544,6 +687,7 @@
     ['clean', 'Dọn bể'],
     ['water', 'Thay nước'],
     ['auto', 'Tự chăm'],
+    ['pet', 'Cá dạo'],
   ];
   let openPanel = null;
 
@@ -565,7 +709,7 @@
 
   function syncToolbar() {
     const s = state.settings;
-    const on = { clock: s.clock, music: s.music, clean: s.cleaning, auto: s.auto, water: !!change };
+    const on = { clock: s.clock, music: s.music, clean: s.cleaning, auto: s.auto, water: !!change, pet: s.pet.on };
     for (const [id] of TOOLS) $('tb-' + id).classList.toggle('on', !!on[id] || openPanel === id);
     $('clock').classList.toggle('hidden', !s.clock);
     $('sticky').classList.toggle('hidden', !s.sticky);
@@ -630,7 +774,8 @@
       h('h3', 'Cá và cây');
       for (const [sp, def] of Object.entries(Aq.SPECIES)) {
         const r = row();
-        r.innerHTML = `<span class="swatch" style="background:${def.colors[0][0]}"></span><span class="grow">${def.name}</span>`;
+        const babies = fishes.filter((f) => f.sp === sp && !f.adult).length;
+        r.innerHTML = `<span class="swatch" style="background:${def.colors[0][0]}"></span><span class="grow">${def.name}${babies ? ` <small>(${babies} con nhỏ)</small>` : ''}</span>`;
         const count = () => fishes.filter((f) => f.sp === sp).length;
         btn(r, '−', () => {
           const i = fishes.findIndex((f) => f.sp === sp);
@@ -643,24 +788,19 @@
         c.textContent = count();
         r.appendChild(c);
         btn(r, '+', () => {
-          if (fishes.length >= 60) return toast('Bể đã đủ đông rồi (tối đa 60 con)');
+          if (fishes.length >= MAX_FISH) return toast(`Bể đã đủ đông rồi (tối đa ${MAX_FISH} con)`);
           const ci = Math.floor(Math.random() * def.colors.length);
-          const f = new Aq.Fish({ sp, ci, size: def.size[0] + Math.random() * (def.size[1] - def.size[0]), full: 0.7 }, W, H, surfaceY() + 30, swimBottom());
-          f.x = Math.random() < 0.5 ? -20 : W + 20;
-          fishes.push(f);
+          const f = newFish(sp, ci);
+          f.x = Math.random() < 0.5 ? 10 : W - 10;
+          if (def.floor) f.y = subY(f.x) - f.L * 0.2;
           save();
           showPanel('fish');
         }, 'sq');
       }
       h('h4', 'Trồng thêm cây');
       const r = row();
-      for (const [t, label] of [
-        ['grass', '+ Cỏ'],
-        ['stem', '+ Cây thân'],
-        ['red', '+ Cây đỏ'],
-        ['fern', '+ Dương xỉ'],
-      ])
-        btn(r, label, () => {
+      for (const [t, name] of Object.entries(Aq.PLANTS))
+        btn(r, '+ ' + name, () => {
           state.extraPlants.push({ type: t, x: 0.05 + Math.random() * 0.9, seed: (Math.random() * 1e9) | 0 });
           rebuildScape();
           save();
@@ -670,7 +810,30 @@
         rebuildScape();
         save();
       });
-      h('div', 'Mẹo: rê chuột lên cá để xem cá no hay đói.', 'hint');
+      h('h4', 'Lớn lên và sinh sản');
+      const r2 = row();
+      btn(r2, s.breed ? 'Đang cho sinh sản' : 'Đã tắt sinh sản', () => {
+        s.breed = !s.breed;
+        save();
+        showPanel('fish');
+      }, 'chip' + (s.breed ? ' on' : ''));
+      for (const [k, label] of [
+        ['real', 'Nhịp thật'],
+        ['fast', 'Nhịp nhanh ×20'],
+      ])
+        btn(r2, label, () => {
+          s.pace = k;
+          save();
+          showPanel('fish');
+        }, 'chip' + (s.pace === k ? ' on' : ''));
+      h(
+        'div',
+        `Cá con lớn hết cỡ sau khoảng ${s.pace === 'fast' ? '18 phút' : '6 giờ'} nếu được ăn no. Hai con trưởng thành, no và nước sạch thì thỉnh thoảng sẽ sinh sản: ` +
+          'cá bảy màu, hồng kim đẻ con; betta làm tổ bọt; ông tiên, cá chuột, tép đẻ trứng rồi nở sau ít phút. Cá không bao giờ chết.',
+        'hint',
+      );
+      if (state.eggs.length) h('div', `Đang có ${state.eggs.length} ổ trứng chờ nở.`, 'hint');
+      h('div', 'Mẹo: rê chuột lên cá để xem tuổi, độ lớn và cá no hay đói.', 'hint');
     } else if (id === 'scene') {
       h('h3', 'Bối cảnh');
       const r = row();
@@ -797,6 +960,54 @@
         a.click();
       });
       h('div', 'Chế độ hình nền: toàn màn hình, ẩn thanh công cụ. Nhấn Esc hoặc nháy đúp để hiện lại.', 'hint');
+    } else if (id === 'pet') {
+      const pc = s.pet;
+      h('h3', 'Cá dạo màn hình');
+      if (!host) {
+        h('div', 'Tính năng này cần bản app desktop (file .exe). Trên trình duyệt chỉ xem được bể.', 'hint');
+      } else {
+        const r = row();
+        btn(r, pc.on ? 'Gọi cá về bể' : 'Thả cá ra màn hình', () => {
+          pc.on = !pc.on;
+          pushPetConfig();
+          save();
+          syncToolbar();
+          showPanel('pet');
+        }, 'chip' + (pc.on ? ' on' : ''));
+        const r2 = row();
+        r2.innerHTML = '<span>Số cá dạo</span>';
+        for (const n of [1, 2, 3])
+          btn(r2, String(n), () => {
+            pc.count = n;
+            pushPetConfig();
+            save();
+            showPanel('pet');
+          }, 'chip' + (pc.count === n ? ' on' : ''));
+        h('h4', 'Nhắc cho cá ăn');
+        const r3 = row();
+        btn(r3, pc.notify ? 'Thông báo Windows: bật' : 'Thông báo Windows: tắt', () => {
+          pc.notify = !pc.notify;
+          pushPetConfig();
+          save();
+          showPanel('pet');
+        }, 'chip' + (pc.notify ? ' on' : ''));
+        btn(r3, pc.kenpets ? 'Nhắc qua KenPets: bật' : 'Nhắc qua KenPets: tắt', () => {
+          pc.kenpets = !pc.kenpets;
+          pushPetConfig();
+          save();
+          showPanel('pet');
+        }, 'chip' + (pc.kenpets ? ' on' : ''));
+        const st = h('div', 'Đang kiểm tra KenPets…', 'hint');
+        host.kenpetsStatus().then((ok) => {
+          st.textContent = ok ? 'KenPets đang chạy: pet của bạn sẽ nhắc khi cá đói hoặc nước bẩn.' : 'Chưa thấy KenPets đang chạy. Mở KenPets để pet nhắc giúp, hoặc chỉ dùng thông báo.';
+        });
+        h(
+          'div',
+          'Cá dạo bơi trên màn hình, không chặn chuột. Bấm vào cá để mở menu: cho ăn, mở bể. Khi cá đói, cá dạo sẽ nói và app nhắc (tối đa 20 phút một lần). ' +
+            'Đóng cửa sổ bể thì app vẫn chạy dưới khay hệ thống.',
+          'hint',
+        );
+      }
     }
     syncToolbar();
   }
@@ -834,13 +1045,20 @@
           ? 'Bể hơi bẩn, thử Dọn bể hoặc Thay nước'
           : 'Nhấn vào bể để cho cá ăn';
     $('status').innerHTML =
-      `<span>🐟 ${fishes.length} cá</span>` +
+      `<span>🐟 ${fishes.length} cá${fishes.some((f) => !f.adult) ? ` (${fishes.filter((f) => !f.adult).length} con nhỏ)` : ''}</span>` +
       `<span class="${lowW ? 'warn' : ''}">💧 Nước ${Math.round(state.level)}%</span>` +
       `<span class="${dirty ? 'warn' : ''}">✨ Sạch ${Math.round(state.quality)}%</span>` +
       `<span class="${hungry ? 'warn' : ''}">🍤 No ${Math.round(avg * 100)}%</span>` +
       (state.settings.auto ? '<span>♥ Đang tự chăm</span>' : '') +
+      (state.eggs.length ? `<span>🥚 ${state.eggs.length} ổ trứng</span>` : '') +
       `<span>${hint}</span>`;
     syncToolbar();
+  }
+
+  function ageText(sec) {
+    if (!sec || sec < 3600) return `${Math.max(1, Math.round((sec || 0) / 60))} phút tuổi`;
+    if (sec < 86400 * 2) return `${Math.round(sec / 3600)} giờ tuổi`;
+    return `${Math.round(sec / 86400)} ngày tuổi`;
   }
 
   function placeWidget(el, pos, dflt) {
@@ -899,7 +1117,8 @@
     for (const f of fishes) if (Math.hypot(f.x - e.clientX, f.y - e.clientY) < f.L * 0.45) hit = f;
     if (hit) {
       const full = Math.round(hit.full * 100);
-      tip.textContent = `${hit.def.name} · ${full < 35 ? 'Đói' : 'No'} ${full}%`;
+      const baby = hit.grow < 0.9 ? ` con · lớn ${Math.round(hit.grow * 100)}%` : '';
+      tip.textContent = `${hit.def.name}${baby} · ${ageText(hit.age)} · ${full < 35 ? 'Đói' : 'No'} ${full}%`;
       tip.style.left = e.clientX + 14 + 'px';
       tip.style.top = e.clientY - 30 + 'px';
       tip.classList.remove('hidden');
@@ -923,6 +1142,73 @@
     if (!document.fullscreenElement) document.body.classList.remove('ui-hidden');
   });
 
+  // ---------- nối với app desktop: cá dạo màn hình, nhắc nhở ----------
+  function notifyHost(kind, text) {
+    if (host) host.event({ kind, text });
+  }
+
+  function pushPetConfig() {
+    if (host) host.setPetConfig(state.settings.pet);
+  }
+
+  function hostStatus() {
+    const avg = fishes.reduce((s, f) => s + f.full, 0) / (fishes.length || 1);
+    // cá dạo: chọn những con to nhất, mỗi loài một con cho đa dạng
+    const seen = new Set();
+    const pets = [];
+    for (const f of [...fishes].filter((f) => !f.def.floor).sort((a, b) => b.L - a.L)) {
+      if (seen.has(f.sp)) continue;
+      seen.add(f.sp);
+      pets.push({ sp: f.sp, ci: f.ci, full: +f.full.toFixed(2) });
+    }
+    return {
+      fish: fishes.length,
+      babies: fishes.filter((f) => !f.adult).length,
+      eggs: state.eggs.length,
+      full: +avg.toFixed(3),
+      hungry: avg < 0.35,
+      quality: Math.round(state.quality),
+      level: Math.round(state.level),
+      dirty: state.quality < 50 || state.algae.length > 12,
+      pets: pets.slice(0, 3),
+    };
+  }
+
+  if (host) {
+    host.onCommand((cmd) => {
+      if (cmd === 'feed') {
+        dropFood(W * (0.25 + Math.random() * 0.5), surfaceY() + 20);
+        dropFood(W * (0.25 + Math.random() * 0.5), surfaceY() + 20);
+      } else if (cmd === 'water') startWaterChange();
+      else if (cmd === 'pet-off') {
+        state.settings.pet.on = false;
+        pushPetConfig();
+        save();
+        syncToolbar();
+        if (openPanel === 'pet') showPanel('pet');
+      } else if (cmd === 'pet-on') {
+        state.settings.pet.on = true;
+        pushPetConfig();
+        save();
+        syncToolbar();
+        if (openPanel === 'pet') showPanel('pet');
+      }
+    });
+    setInterval(() => host.status(hostStatus()), 3000);
+  }
+
+  // cửa sổ bị ẩn xuống khay thì requestAnimationFrame dừng: vẫn cho bể sống tiếp bằng bộ đếm giờ
+  setInterval(() => {
+    if (!document.hidden) return;
+    const now = performance.now();
+    let el = Math.min(5, (now - last) / 1000);
+    last = now;
+    while (el > 0) {
+      update(Math.min(0.05, el));
+      el -= 0.05;
+    }
+  }, 1000);
+
   // ---------- khởi động ----------
   window.addEventListener('resize', resize);
   resize();
@@ -943,7 +1229,9 @@
   }
   audio.vol = state.settings.volume;
   requestAnimationFrame(frame);
+  pushPetConfig();
+  if (host) host.status(hostStatus());
 
   // để chụp màn hình/kiểm thử
-  window.__aquarium = { state, fishes: () => fishes, dropFood, startWaterChange, growAlgae, onTool, showPanel, setTime: (t) => (time = t) };
+  window.__aquarium = { state, fishes: () => fishes, dropFood, startWaterChange, growAlgae, onTool, showPanel, setTime: (t) => (time = t), tryBreed, spawn, hatchEggs, newFish, hostStatus };
 })();
