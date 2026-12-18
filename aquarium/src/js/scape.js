@@ -56,19 +56,72 @@
       carpet: 0.7,
       wood: true,
     },
+    amazon: {
+      name: 'Sông Amazon',
+      water: ['#d8b77a', '#8a6a34', '#2e2110'],
+      glow: 'rgba(255,225,170,0.35)',
+      sub: ['#4a3622', '#22170c'],
+      rock: [30, 10],
+      rocks: 2,
+      plants: 26,
+      weights: { grass: 0.05, stem: 0.08, fern: 0.17, vallis: 0.35, crypt: 0.35 },
+      hanging: false,
+      carpet: 0.3,
+      wood: true,
+      litter: true,
+    },
+    suoi: {
+      name: 'Suối đá cuội',
+      water: ['#b3ecf4', '#52b9cf', '#145a72'],
+      glow: 'rgba(240,255,255,0.45)',
+      sub: ['#a8987c', '#6e6250'],
+      rock: [205, 5],
+      rocks: 11,
+      plants: 20,
+      weights: { grass: 0.3, vallis: 0.45, ball: 0.25 },
+      hanging: false,
+      carpet: 0.4,
+      wood: false,
+      pebbles: true,
+    },
+    halan: {
+      name: 'Vườn Hà Lan',
+      water: ['#7fe0c4', '#2aa184', '#0b4f46'],
+      glow: 'rgba(220,255,230,0.4)',
+      sub: ['#3d3226', '#201a12'],
+      rock: [150, 8],
+      rocks: 1,
+      plants: 50,
+      weights: { grass: 0.1, stem: 0.38, red: 0.32, crypt: 0.14, ball: 0.06 },
+      hanging: false,
+      carpet: 1.2,
+      wood: false,
+    },
+  };
+
+  // loại cây có thể trồng (dùng cho bảng Cá và cây)
+  Aq.PLANTS = {
+    grass: 'Cỏ',
+    stem: 'Cây thân',
+    red: 'Cây đỏ',
+    fern: 'Dương xỉ',
+    vallis: 'Hẹ nước',
+    crypt: 'Rau mác',
+    ball: 'Rêu cầu',
   };
 
   function pickType(r, w) {
-    let x = r() * (w.grass + w.stem + w.red + w.fern);
-    for (const k of ['grass', 'stem', 'red', 'fern']) {
+    const keys = Object.keys(w);
+    let x = r() * keys.reduce((s, k) => s + w[k], 0);
+    for (const k of keys) {
       if ((x -= w[k]) <= 0) return k;
     }
     return 'grass';
   }
 
   function makePlant(r, type, x, layer) {
-    const ranges = { grass: [0.07, 0.2], stem: [0.22, 0.48], red: [0.16, 0.36], fern: [0.1, 0.2] };
-    const [a, b] = ranges[type];
+    const ranges = { grass: [0.07, 0.2], stem: [0.22, 0.48], red: [0.16, 0.36], fern: [0.1, 0.2], vallis: [0.35, 0.62], crypt: [0.08, 0.17], ball: [0.025, 0.045] };
+    const [a, b] = ranges[type] || ranges.grass;
     let h = a + r() * (b - a);
     if (layer === 1) h *= 0.55;
     return {
@@ -76,7 +129,7 @@
       x,
       h,
       layer,
-      hue: type === 'fern' ? 120 + r() * 20 : 88 + r() * 40,
+      hue: type === 'fern' ? 120 + r() * 20 : type === 'crypt' ? 60 + r() * 50 : 88 + r() * 40,
       phase: r() * 6.28,
       seed: (r() * 1e9) | 0,
     };
@@ -113,7 +166,7 @@
     for (let i = 0; i < th.plants; i++) {
       const type = pickType(r, th.weights);
       let x = r();
-      const front = (type === 'grass' || type === 'fern') && r() < 0.35;
+      const front = (type === 'grass' || type === 'fern' || type === 'crypt' || type === 'ball') && r() < 0.35;
       if (front) x = r() < 0.5 ? r() * 0.25 : 0.75 + r() * 0.25;
       plants.push(makePlant(r, type, x, front ? 1 : 0));
     }
@@ -300,6 +353,43 @@
       f.fill();
     }
 
+    // sỏi cuội lớn (Suối đá cuội)
+    if (th.pebbles) {
+      for (let i = 0; i < W / 9; i++) {
+        const x = r() * W;
+        const y0 = sc.subY(x / W) * H;
+        const y = y0 + 2 + r() * (H - y0) * 0.9;
+        const rw = 4 + r() * 9;
+        const pg = f.createRadialGradient(x - rw * 0.3, y - rw * 0.3, 1, x, y, rw);
+        const l = 45 + r() * 30;
+        pg.addColorStop(0, hsl(25 + r() * 30, 12 + r() * 15, l + 15));
+        pg.addColorStop(1, hsl(25 + r() * 30, 10 + r() * 10, l - 15));
+        f.fillStyle = pg;
+        f.beginPath();
+        f.ellipse(x, y, rw, rw * (0.55 + r() * 0.25), (r() - 0.5) * 0.6, 0, 6.28);
+        f.fill();
+      }
+    }
+    // lá khô rụng dưới nền (Sông Amazon)
+    if (th.litter) {
+      for (let i = 0; i < W / 14; i++) {
+        const x = r() * W;
+        const y = sc.subY(x / W) * H + 2 + r() * 30;
+        const lw = 7 + r() * 9;
+        const a = r() * 6.28;
+        f.fillStyle = hsl(18 + r() * 20, 45 + r() * 20, 18 + r() * 18, 0.95);
+        f.beginPath();
+        f.ellipse(x, y, lw, lw * 0.4, a, 0, 6.28);
+        f.fill();
+        f.strokeStyle = 'rgba(30,15,5,0.5)';
+        f.lineWidth = 0.8;
+        f.beginPath();
+        f.moveTo(x - Math.cos(a) * lw, y - Math.sin(a) * lw);
+        f.lineTo(x + Math.cos(a) * lw, y + Math.sin(a) * lw);
+        f.stroke();
+      }
+    }
+
     // thảm cây (carpet)
     const dens = th.carpet;
     for (let x = -4; x < W + 4; x += 2.2 / dens) {
@@ -422,6 +512,89 @@
     }
   }
 
+  function vallis(ctx, p, X, Y, Hp, t) {
+    const r = Aq.rng(p.seed);
+    const n = 6 + ((r() * 6) | 0);
+    for (let i = 0; i < n; i++) {
+      const bx = X + (r() - 0.5) * 26;
+      const bh = Hp * (0.6 + r() * 0.4);
+      const w = 3 + r() * 2.5;
+      ctx.fillStyle = hsl(p.hue + r() * 12, 48, 30 + r() * 18, 0.92);
+      ctx.beginPath();
+      const pts = [];
+      for (let k = 0; k <= 10; k++) {
+        const fr = k / 10;
+        const sw = Math.sin(t * 0.8 + p.phase + i * 0.9 + fr * 2.4) * bh * 0.07 * fr + (r() - 0.5) * 0.6;
+        pts.push([bx + sw + fr * fr * (i % 2 ? 1 : -1) * bh * 0.12, Y - fr * bh]);
+      }
+      ctx.moveTo(pts[0][0] - w / 2, Y);
+      for (const [x, y] of pts) ctx.lineTo(x - w / 2, y);
+      for (let k = pts.length - 1; k >= 0; k--) ctx.lineTo(pts[k][0] + w / 2, pts[k][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function crypt(ctx, p, X, Y, Hp, t) {
+    const r = Aq.rng(p.seed);
+    const n = 5 + ((r() * 5) | 0);
+    for (let i = 0; i < n; i++) {
+      const ang = -Math.PI / 2 + (r() - 0.5) * 1.9 + Math.sin(t * 0.5 + p.phase + i) * 0.04;
+      const L = Hp * (0.6 + r() * 0.4);
+      const stemL = L * 0.35;
+      const sx = X + Math.cos(ang) * stemL,
+        sy = Y + Math.sin(ang) * stemL;
+      ctx.strokeStyle = hsl(p.hue - 30, 35, 24);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(X, Y);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+      const lw = L * 0.65,
+        lh = L * 0.2;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ang);
+      const g = ctx.createLinearGradient(0, -lh, 0, lh);
+      g.addColorStop(0, hsl(p.hue, 40, 34 + r() * 10));
+      g.addColorStop(1, hsl(p.hue - 40, 45, 22));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let k = 0; k <= 8; k++) ctx.lineTo((lw * k) / 8, -lh * Math.sin((Math.PI * k) / 8) * (1 + 0.12 * Math.sin(k * 2.3)));
+      for (let k = 8; k >= 0; k--) ctx.lineTo((lw * k) / 8, lh * Math.sin((Math.PI * k) / 8) * (1 + 0.12 * Math.cos(k * 2.1)));
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,230,200,0.25)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(lw, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function ball(ctx, p, X, Y, Hp, t) {
+    const r = Aq.rng(p.seed);
+    const R = Hp * 0.55;
+    const cy = Y - R * 0.75 + Math.sin(t * 0.4 + p.phase) * 0.6;
+    const g = ctx.createRadialGradient(X - R * 0.35, cy - R * 0.35, R * 0.1, X, cy, R);
+    g.addColorStop(0, hsl(105, 55, 42));
+    g.addColorStop(1, hsl(115, 55, 16));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(X, cy, R, 0, 6.28);
+    ctx.fill();
+    for (let i = 0; i < 40; i++) {
+      const a = r() * 6.28,
+        rr = R * (0.7 + r() * 0.35);
+      ctx.fillStyle = hsl(95 + r() * 25, 50, 25 + r() * 25, 0.8);
+      ctx.beginPath();
+      ctx.arc(X + Math.cos(a) * rr, cy + Math.sin(a) * rr, 0.8 + r() * 1.4, 0, 6.28);
+      ctx.fill();
+    }
+  }
+
   Aq.drawPlants = function (ctx, sc, W, H, t, layer) {
     const k = Math.min(1.25, H / 800);
     for (const p of sc.plants) {
@@ -432,6 +605,9 @@
       if (p.type === 'grass') grass(ctx, p, X, Y, Hp, t);
       else if (p.type === 'stem') stem(ctx, p, X, Y, Hp, t, false);
       else if (p.type === 'red') stem(ctx, p, X, Y, Hp, t, true);
+      else if (p.type === 'vallis') vallis(ctx, p, X, Y, Hp, t);
+      else if (p.type === 'crypt') crypt(ctx, p, X, Y, Hp * k, t);
+      else if (p.type === 'ball') ball(ctx, p, X, Y, Hp, t);
       else fern(ctx, p, X, Y, Hp * k * 0.9, t);
     }
   };

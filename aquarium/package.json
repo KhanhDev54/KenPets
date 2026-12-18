@@ -1,9 +1,9 @@
 {
   "name": "ho-thuy-sinh",
   "productName": "Hồ Thủy Sinh",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Bể cá thủy sinh chill trên desktop: cho cá ăn, dọn rêu, thay nước, tự chăm.",
+  "description": "Bể cá thủy sinh chill trên desktop: cho cá ăn, cá lớn lên và sinh sản, cá dạo màn hình và nhắc cho cá ăn.",
   "license": "MIT",
   "author": "KenDev",
   "main": "main.cjs",
@@ -21,10 +21,35 @@
   "build": {
     "appId": "dev.ken.hothuysinh",
     "productName": "HoThuySinh",
-    "directories": { "output": "release" },
-    "files": ["main.cjs", "src/**/*"],
-    "win": { "target": ["portable", "zip"], "signAndEditExecutable": false },
-    "linux": { "target": ["AppImage"], "category": "Game" },
-    "mac": { "target": ["dmg"] }
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "kenpets.cjs",
+      "assets/**/*",
+      "src/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "zip"
+      ],
+      "signAndEditExecutable": false,
+      "icon": "assets/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game",
+      "icon": "assets/icon.png"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ]
+    }
   }
 }

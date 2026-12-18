@@ -117,8 +117,8 @@ body.ui-hidden .ui {
 #toolbar button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
+  gap: 5px;
+  padding: 6px 9px;
   border-radius: 999px;
   border: 1px solid rgba(220, 255, 240, 0.22);
   background: rgba(10, 50, 40, 0.35);
