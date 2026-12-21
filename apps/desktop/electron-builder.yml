@@ -31,6 +31,18 @@ asar: true
 asarUnpack:
   - node_modules/**
 npmRebuild: false
+
+# Security hardening: flip Electron fuses on the packaged binary so it cannot be
+# reused as a generic Node.js runtime (ELECTRON_RUN_AS_NODE, NODE_OPTIONS,
+# --inspect) and only loads the app from its integrity-checked app.asar.
+# The app never forks Node children from Electron; bundled CLIs run on the
+# user's own `node`. See https://www.electronjs.org/docs/latest/tutorial/fuses
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 publish: null
 
 toolsets:

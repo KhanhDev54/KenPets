@@ -3,6 +3,8 @@ export { allowedReactions, type OpenPetsReaction } from "@open-pets/pet-format/r
 import { randomUUID } from "node:crypto";
 import { extname, isAbsolute } from "node:path";
 
+import { secretsEqual } from "./secret-compare.js";
+
 export const openPetsIpcProtocol = "openpets-ipc";
 export const openPetsIpcVersion = 1;
 export const maxIpcMessageBytes = 16 * 1024;
@@ -47,7 +49,7 @@ export function parseIpcRequest(raw: string, expectedToken: string): OpenPetsIpc
   if (!isRecord(parsed)) throw new IpcProtocolError("invalid_request", "IPC request must be an object.");
   if (typeof parsed.id !== "string" || parsed.id.length < 1 || parsed.id.length > 120) throw new IpcProtocolError("invalid_request", "IPC request id is invalid.");
   if (parsed.version !== openPetsIpcVersion) throw new IpcProtocolError("invalid_version", "Unsupported IPC protocol version.");
-  if (parsed.token !== expectedToken) throw new IpcProtocolError("invalid_token", "Invalid IPC token.");
+  if (!secretsEqual(parsed.token, expectedToken)) throw new IpcProtocolError("invalid_token", "Invalid IPC token.");
   if (parsed.method !== "hello" && parsed.method !== "status" && parsed.method !== "pets.list" && parsed.method !== "pets.install" && parsed.method !== "lease.acquire" && parsed.method !== "lease.heartbeat" && parsed.method !== "lease.release" && parsed.method !== "pet.react" && parsed.method !== "pet.say" && parsed.method !== "pet.showMedia" && parsed.method !== "pets.install-local") {
     throw new IpcProtocolError("unknown_method", "Unknown IPC method.");
   }
