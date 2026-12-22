@@ -1,4 +1,5 @@
 export const teamsProtocolScheme = "openpets";
+const teamsProtocolSchemes: readonly string[] = ["kenpets", teamsProtocolScheme];
 export const teamsEnrollHost = "teams";
 export const teamsEnrollPath = "/enroll";
 
@@ -18,7 +19,7 @@ export function parseTeamEnrollmentLink(value: unknown): TeamEnrollmentLink | nu
     return null;
   }
   if (
-    url.protocol !== `${teamsProtocolScheme}:`
+    !teamsProtocolSchemes.includes(url.protocol.slice(0, -1))
     || url.hostname !== teamsEnrollHost
     || url.pathname !== teamsEnrollPath
     || url.hash

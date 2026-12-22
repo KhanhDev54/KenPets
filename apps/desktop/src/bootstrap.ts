@@ -1,6 +1,8 @@
 import { app } from "electron";
 import { spawn } from "node:child_process";
 
+import { applyKenPetsAppIdentity } from "./app-identity.js";
+
 import {
   planLinuxBackendBootstrap,
   selectReplacementProcessMode,
@@ -9,6 +11,7 @@ import {
 } from "./startup-backend-policy.js";
 
 async function bootstrap(): Promise<void> {
+  applyKenPetsAppIdentity();
   const plan = planLinuxBackendBootstrap(process.platform, process.argv, process.env);
   if (plan.action === "relaunch") {
     const executable = app.isPackaged && process.env.APPIMAGE ? process.env.APPIMAGE : process.execPath;

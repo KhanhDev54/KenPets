@@ -2,6 +2,7 @@ import { app, dialog, globalShortcut, powerMonitor, protocol, screen, type Displ
 import { existsSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 
+import { getUserDataMigrationResult, kenPetsProtocolScheme } from "./app-identity.js";
 import { getAppStateSnapshot, initializeAppState, releaseStartupInstallLock, updatePreferences } from "./app-state.js";
 import { createAppIcon } from "./assets.js";
 import { summarizeLegacyCodexV2MigrationSkips } from "./codex-pet-migration.js";
@@ -158,7 +159,9 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     initializeLogger();
-    app.setName("OpenPets");
+    const userDataMigration = getUserDataMigrationResult();
+    if (userDataMigration.status === "migrated") info("app", "user data migrated to KenPets profile", { from: userDataMigration.from });
+    else if (userDataMigration.status === "failed") warn("app", "user data migration failed; starting with a fresh KenPets profile", { from: userDataMigration.from, reason: userDataMigration.reason });
     if (process.platform === "win32") {
       app.setAppUserModelId("dev.kenpets.app");
     }
@@ -220,7 +223,7 @@ if (!gotSingleInstanceLock) {
       onWarning: ({ message, petId }) => warn("state", message, petId ? { petId } : undefined),
     });
     try {
-      app.setAsDefaultProtocolClient("openpets");
+      app.setAsDefaultProtocolClient(kenPetsProtocolScheme);
     } catch (error) {
       warn("app", "Teams enrollment protocol registration unavailable", {
         reason: error instanceof Error ? error.message : "registration_failed",

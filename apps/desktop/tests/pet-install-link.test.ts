@@ -22,6 +22,13 @@ function rejected(value: string): boolean {
   return parsed !== null && !parsed.ok;
 }
 
+// KenPets registers kenpets://; the same install link with that scheme is accepted.
+{
+  const link = acceptedLink(installLink(studioZip, "Mochi").replace(/^openpets:/, "kenpets:"));
+  assert.equal(link.zipUrl, studioZip);
+  assert.equal(parsePetInstallLink(installLink(studioZip).replace(/^openpets:/, "otherpets:")), null);
+}
+
 // The Studio button's signed https URL is accepted with its query intact and only the host exposed for display/logs.
 {
   const link = acceptedLink(installLink(studioZip, "Mochi"));

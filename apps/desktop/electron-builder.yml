@@ -2,9 +2,9 @@ appId: dev.kenpets.app
 productName: KenPets
 executableName: openpets
 protocols:
-  - name: KenPets Teams enrollment
+  - name: KenPets
     schemes:
-      - openpets
+      - kenpets
 copyright: Copyright © 2026 KenDev. Based on OpenPets, Copyright © 2026 OpenPets (MIT)
 
 directories:
