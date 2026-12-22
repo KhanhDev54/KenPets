@@ -80,12 +80,19 @@ jobs:
           if (-not $installer) { throw "No KenPets installer was produced." }
           "path=$($installer.FullName)" >> $env:GITHUB_OUTPUT
           "name=$($installer.Name)" >> $env:GITHUB_OUTPUT
+          # Checksum file in `sha256sum` format so users can verify the unsigned installer.
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer.FullName).Hash.ToLowerInvariant()
+          $checksum = "$($installer.FullName).sha256"
+          [System.IO.File]::WriteAllText($checksum, "$hash  $($installer.Name)`n")
+          "checksum=$checksum" >> $env:GITHUB_OUTPUT
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.locate.outputs.name }}
-          path: ${{ steps.locate.outputs.path }}
+          path: |
+            ${{ steps.locate.outputs.path }}
+            ${{ steps.locate.outputs.checksum }}
           if-no-files-found: error
           retention-days: 3
 
@@ -96,9 +103,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${{ steps.locate.outputs.path }}" --clobber
+            gh release upload "$GITHUB_REF_NAME" "${{ steps.locate.outputs.path }}" "${{ steps.locate.outputs.checksum }}" --clobber
             exit 0
           fi
-          gh release create "$GITHUB_REF_NAME" "${{ steps.locate.outputs.path }}" \
+          gh release create "$GITHUB_REF_NAME" "${{ steps.locate.outputs.path }}" "${{ steps.locate.outputs.checksum }}" \
             --title "KenPets $GITHUB_REF_NAME" \
-            --notes "Bản cài KenPets cho Windows (x64). File chưa ký số nên Windows có thể hiện cảnh báo SmartScreen: bấm 'More info' rồi 'Run anyway'."
+            --notes "Bản cài KenPets cho Windows (x64). File chưa ký số nên Windows có thể hiện cảnh báo SmartScreen: bấm 'More info' rồi 'Run anyway'. Kiểm tra file tải về bằng mã SHA-256 trong file .sha256 đi kèm (PowerShell: Get-FileHash <tên file>)."

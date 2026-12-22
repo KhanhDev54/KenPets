@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { URL } from "node:url";
 
 import { LanCoordinator } from "./lan-state.js";
+import { secretsEqual } from "./secret-compare.js";
 import { normalizeLanEdge, normalizeLanHost, normalizeLanPetId, normalizeLanPoint, type LanState } from "./lan-contract.js";
 
 const maxLanRequestBodyBytes = 16 * 1024;
@@ -203,10 +204,10 @@ function writeJson(res: ServerResponse, status: number, body: unknown, extraHead
 
 function isAuthorized(req: IncomingMessage, token: string | null): boolean {
   if (!token) return true;
-  return req.headers["x-openpets-lan-token"] === token;
+  return secretsEqual(req.headers["x-openpets-lan-token"], token);
 }
 
 function isHostAuthorized(req: IncomingMessage, host: string, hostSessions: ReadonlyMap<string, string>): boolean {
   const session = hostSessions.get(host);
-  return Boolean(session) && req.headers[lanSessionHeader] === session;
+  return typeof session === "string" && session.length > 0 && secretsEqual(req.headers[lanSessionHeader], session);
 }

@@ -24,8 +24,17 @@ export function getTargetSharpPackageName(target: PackagingTarget): string {
 
 export function assertTargetSharpNative(appContents: string, target: PackagingTarget): void {
   const packageName = getTargetSharpPackageName(target);
-  const nativePath = join(appContents, "node_modules", "@img", packageName, "lib", `${packageName}.node`);
-  assertNonEmptyFile(nativePath, `packaged target Sharp native runtime is missing: ${target.platform}/${target.arch} (${packageName})`);
+  const libDir = join(appContents, "node_modules", "@img", packageName, "lib");
+  const message = `packaged target Sharp native runtime is missing: ${target.platform}/${target.arch} (${packageName})`;
+  // sharp <=0.34 ships lib/<pkg>.node; sharp 0.35+ ships lib/<pkg>-<version>.node.
+  let nativeFile: string | undefined;
+  try {
+    nativeFile = readdirSync(libDir).find((name) => name.endsWith(".node") && (name === `${packageName}.node` || name.startsWith(`${packageName}-`)));
+  } catch {
+    nativeFile = undefined;
+  }
+  if (!nativeFile) throw new Error(message);
+  assertNonEmptyFile(join(libDir, nativeFile), message);
 }
 
 export function assertBundledOfficialPlugins(resourceDir: string, sourceDir: string): void {
