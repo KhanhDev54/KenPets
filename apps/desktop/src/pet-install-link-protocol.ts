@@ -6,7 +6,9 @@
  * `pet-install-link-handler.ts` owns confirmation, download, and install.
  */
 
-export const petInstallLinkScheme = "openpets";
+export const petInstallLinkScheme = "kenpets";
+/** KenPets registers `kenpets://`; `openpets://` links are still parsed when they reach the app. */
+export const petInstallLinkSchemes: readonly string[] = ["kenpets", "openpets"];
 export const petInstallLinkHost = "install";
 export const petInstallLinkMaxNameLength = 60;
 /** Signed Studio download URLs are long, but a link is never a payload. */
@@ -41,7 +43,7 @@ export function parsePetInstallLink(value: unknown): PetInstallLinkParseResult |
   } catch {
     return null;
   }
-  if (link.protocol !== `${petInstallLinkScheme}:` || link.hostname !== petInstallLinkHost) {
+  if (!petInstallLinkSchemes.includes(link.protocol.slice(0, -1)) || link.hostname !== petInstallLinkHost) {
     return null;
   }
 

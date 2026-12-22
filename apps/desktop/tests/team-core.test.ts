@@ -48,6 +48,7 @@ const item = (overrides: Record<string, unknown> = {}) => ({
 
 test("Teams enrollment links accept only the exact deep-link contract", () => {
   assert.deepEqual(parseTeamEnrollmentLink("openpets://teams/enroll?intent=abc_123"), { intentId: "abc_123" });
+  assert.deepEqual(parseTeamEnrollmentLink("kenpets://teams/enroll?intent=abc_123"), { intentId: "abc_123" });
   assert.equal(parseTeamEnrollmentLink("https://teams/enroll?intent=abc"), null);
   assert.equal(parseTeamEnrollmentLink("openpets://teams/enroll?intent=abc&token=secret"), null);
   assert.equal(parseTeamEnrollmentLink("openpets://teams/enroll?intent=../bad"), null);
